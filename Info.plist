@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>TwinPort</string>
+<key>CFBundleIdentifier</key><string>io.github.rollrat.TwinPort</string>
+<key>CFBundleName</key><string>TwinPort</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>LSUIElement</key><true/>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>NSInputMonitoringUsageDescription</key><string>MX Master 3S의 연결 채널을 조회하고 전환합니다.</string>
+</dict></plist>
