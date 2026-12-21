@@ -187,7 +187,47 @@ static void line(NSMenu *m, NSString *title, NSInteger tag) {
 static void sep(NSMenu *m) { [m addItem:[NSMenuItem separatorItem]]; }
 static BOOL allowed(void) { return CGPreflightListenEventAccess(); }
 static BOOL linked(void) { return ![prefs boolForKey:@"screenOnly"]; }
+static BOOL needsGuide(BOOL permission, BOOL wantsMouse, BOOL seen) {
+    return !permission && wantsMouse && !seen;
+}
+static NSAlert *permissionGuide(void) {
+    NSAlert *alert = [NSAlert new];
+    alert.messageText = @"화면과 마우스를 함께 전환할까요?";
+    alert.informativeText =
+        @"MX Master 3S의 채널을 읽고 바꾸려면 각 Mac에서 입력 모니터링을 허용해야 합니다. TwinPort는 키 입력을 기록하지 않습니다.\n\n"
+        @"1. 시스템 설정 → 개인정보 보호 및 보안 → 입력 모니터링에서 TwinPort를 켜세요.\n"
+        @"2. 목록에 없으면 + 버튼으로 실행 중인 TwinPort.app을 추가하세요.\n"
+        @"3. ‘종료 및 다시 열기’를 선택하거나 앱을 다시 실행하세요.\n\n"
+        @"권한 없이도 HDMI 전환은 가능합니다. 나중에 메뉴 막대의 TwinPort에서 설정을 바꿀 수 있습니다.";
+    [alert addButtonWithTitle:@"입력 모니터링 설정 열기"];
+    [alert addButtonWithTitle:@"화면만 사용"];
+    [alert addButtonWithTitle:@"나중에"].keyEquivalent = @"\033";
+    return alert;
+}
 @implementation App
+- (void)showGuide {
+    if (allowed()) {
+        [self run:30];
+        return;
+    }
+    [NSApp activateIgnoringOtherApps:YES];
+    NSModalResponse result = [permissionGuide() runModal];
+    [prefs setBool:YES forKey:@"guideSeen"];
+    if (result == NSAlertSecondButtonReturn) {
+        [prefs setBool:YES forKey:@"screenOnly"];
+        self.last = @"화면만 전환하도록 설정됨";
+    } else if (result == NSAlertFirstButtonReturn) {
+        [prefs setBool:NO forKey:@"screenOnly"];
+        CGRequestListenEventAccess();
+        if (!allowed()) {
+            NSURL *url = [NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"];
+            if (![NSWorkspace.sharedWorkspace openURL:url])
+                self.last = @"시스템 설정에서 입력 모니터링을 열어 주세요";
+        } else {
+            [self run:30];
+        }
+    }
+}
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
     prefs = NSUserDefaults.standardUserDefaults;
     self.item = [NSStatusBar.systemStatusBar statusItemWithLength:NSVariableStatusItemLength];
@@ -214,8 +254,10 @@ static BOOL linked(void) { return ![prefs boolForKey:@"screenOnly"]; }
     fprintf(stderr, "TwinPort ready icon=%d permission=%d menu=%ld\n",
             self.item.button.image != nil, allowed(), (long)m.numberOfItems);
     fflush(stderr);
-    if (allowed())
+    if (allowed() && linked())
         [self run:30];
+    else if (needsGuide(allowed(), linked(), [prefs boolForKey:@"guideSeen"]))
+        dispatch_async(dispatch_get_main_queue(), ^{ [self showGuide]; });
 }
 - (void)menuNeedsUpdate:(NSMenu *)m {
     [m removeAllItems];
@@ -230,9 +272,11 @@ static BOOL linked(void) { return ![prefs boolForKey:@"screenOnly"]; }
     line(m, @"키보드 3   ·   마우스 2", 0);
     sep(m);
     line(m, @"마우스 함께 전환", 40);
-    m.itemArray.lastObject.state = linked();
-    if (!allowed())
-        line(m, @"입력 모니터링 허용하기…", 41);
+    m.itemArray.lastObject.state = linked() && allowed();
+    if (allowed())
+        line(m, @"입력 모니터링 허용됨", 0);
+    else
+        line(m, @"입력 모니터링 설정 안내…", 41);
     line(m, @"마우스 채널 확인", 30);
     NSMenu *sub = [[NSMenu alloc] initWithTitle:@"개별 전환"];
     line(sub, @"화면만 · HDMI 1", 11);
@@ -253,13 +297,15 @@ static BOOL linked(void) { return ![prefs boolForKey:@"screenOnly"]; }
 - (void)choose:(NSMenuItem *)it {
     switch (it.tag) {
     case 40:
-        [prefs setBool:linked() forKey:@"screenOnly"];
+        if (!allowed()) {
+            [self showGuide];
+        } else {
+            [prefs setBool:linked() forKey:@"screenOnly"];
+            self.last = linked() ? @"마우스 함께 전환" : @"화면만 전환";
+        }
         break;
     case 41:
-        CGRequestListenEventAccess();
-        [NSWorkspace.sharedWorkspace
-            openURL:[NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?"
-                                         @"Privacy_ListenEvent"]];
+        [self showGuide];
         break;
     case 42: {
         SMAppService *svc = SMAppService.mainAppService;
@@ -284,6 +330,10 @@ static BOOL linked(void) { return ![prefs boolForKey:@"screenOnly"]; }
 - (void)run:(int)tag {
     if (self.busy)
         return;
+    if (tag >= 20 && !allowed()) {
+        [self showGuide];
+        return;
+    }
     BOOL screen = tag < 20, useMouse = tag >= 20 || (tag < 10 && linked()), permission = allowed();
     int n = tag % 10;
     self.busy = YES;

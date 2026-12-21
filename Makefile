@@ -15,3 +15,10 @@ $(BIN): Sources/TwinPort.m Info.plist Makefile
 
 check: all
 	$(BIN) --check
+
+.PHONY: test
+test:
+	mkdir -p build
+	xcrun clang -fobjc-arc -Wall -mmacosx-version-min=13.0 Tests/Guide.m \
+		-framework Carbon -framework IOKit -framework Cocoa -framework ServiceManagement -o build/GuideTests
+	build/GuideTests

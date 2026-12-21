@@ -3,8 +3,8 @@
 <key>CFBundleExecutable</key><string>TwinPort</string>
 <key>CFBundleIdentifier</key><string>io.github.rollrat.TwinPort</string>
 <key>CFBundleName</key><string>TwinPort</string>
-<key>CFBundleVersion</key><string>1</string>
-<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleVersion</key><string>2</string>
+<key>CFBundleShortVersionString</key><string>1.1</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSUIElement</key><true/>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
